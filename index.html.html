@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Personal Web Notepad++</title>
+
+  <!-- CodeMirror CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/monokai.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/material.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/eclipse.min.css">
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      padding: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    header button, header input, header select {
+      padding: 6px 12px;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.3s ease;
+    }
+    header button:hover, header select:hover {
+      transform: scale(1.05);
+    }
+    #editor {
+      flex: 1;
+    }
+    footer {
+      padding: 6px;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+    }
+    #timeDisplay {
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <button id="newFileBtn">New File</button>
+  <button id="saveBtn">Save</button>
+  <button id="downloadBtn">Download</button>
+  <input type="file" id="fileInput">
+  <button id="searchBtn">Search/Replace</button>
+
+  <!-- Theme Dropdown -->
+  <select id="themeSelect">
+    <option value="dracula">Dracula (Dark)</option>
+    <option value="monokai">Monokai (Dark)</option>
+    <option value="material">Material (Dark)</option>
+    <option value="eclipse">Eclipse (Light)</option>
+    <option value="default">Default</option>
+    <optgroup label="Custom Color Themes">
+      <option value="color_264653">Ocean Blue</option>
+      <option value="color_2A9D8F">Persian Green</option>
+      <option value="color_E9C46A">Saffron</option>
+      <option value="color_F4A261">Sandy Orange</option>
+      <option value="color_E76F51">Burnt Red</option>
+      <option value="color_E0FBFC">Light Cyan</option>
+    </optgroup>
+  </select>
+
+  <input type="text" id="fileSearch" placeholder="Search files..." style="flex:1; min-width:120px;">
+  <select id="fileList">
+    <option value="">-- Select File --</option>
+  </select>
+</header>
+
+<div id="editor"></div>
+
+<footer>
+  <span id="wordCount">Words: 0</span>
+  <span id="lineCount">Lines: 0</span>
+  <span id="timeDisplay"></span>
+</footer>
+
+<!-- CodeMirror scripts -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/search/search.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/search/searchcursor.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/dialog/dialog.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/dialog/dialog.min.css">
+
+<script>
+  let theme = 'dracula';
+  const editor = CodeMirror(document.getElementById('editor'), {
+    mode: 'javascript',
+    theme: theme,
+    lineNumbers: true,
+    value: ''
+  });
+
+  function loadFileList() {
+    const fileList = document.getElementById('fileList');
+    fileList.innerHTML = '<option value="">-- Select File --</option>';
+    Object.keys(localStorage).forEach(key => {
+      if (key.startsWith('note_')) {
+        let name = key.replace('note_', '');
+        let opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = name;
+        fileList.appendChild(opt);
+      }
+    });
+  }
+
+  function updateCounts() {
+    const text = editor.getValue();
+    const words = text.trim().split(/\s+/).filter(w => w).length;
+    const lines = text.split('\n').length;
+    document.getElementById('wordCount').textContent = `Words: ${words}`;
+    document.getElementById('lineCount').textContent = `Lines: ${lines}`;
+  }
+  editor.on('change', updateCounts);
+  updateCounts();
+
+  document.getElementById('newFileBtn').addEventListener('click', () => {
+    if (confirm('Clear current note?')) {
+      editor.setValue('');
+    }
+  });
+
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    const fileName = prompt('Enter file name');
+    if (fileName) {
+      localStorage.setItem('note_' + fileName, editor.getValue());
+      loadFileList();
+      alert('File saved as ' + fileName);
+    }
+  });
+
+  document.getElementById('downloadBtn').addEventListener('click', () => {
+    const blob = new Blob([editor.getValue()], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = prompt('Enter file name', 'note.txt') || 'note.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('fileInput').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = evt => {
+      editor.setValue(evt.target.result);
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('searchBtn').addEventListener('click', () => {
+    CodeMirror.commands.find(editor);
+  });
+
+  // Theme change logic
+  document.getElementById('themeSelect').addEventListener('change', e => {
+    const val = e.target.value;
+
+    if (val.startsWith("color_")) {
+      const hex = "#" + val.split("_")[1];
+      document.body.style.background = hex;
+      document.querySelector("header").style.background = hex;
+      document.querySelector("footer").style.background = hex;
+      document.body.style.color = (hex === "#E9C46A" || hex === "#E0FBFC") ? "#000" : "#fff";
+      editor.getWrapperElement().style.background = hex;
+      editor.getWrapperElement().style.color = (hex === "#E9C46A" || hex === "#E0FBFC") ? "#000" : "#fff";
+    } else {
+      theme = val;
+      editor.setOption('theme', theme);
+      document.body.style.background = (theme === 'eclipse' || theme === 'default') ? '#fff' : '#1e1e1e';
+      document.body.style.color = (theme === 'eclipse' || theme === 'default') ? "#000" : "#fff";
+      document.querySelector("header").style.background = '';
+      document.querySelector("footer").style.background = '';
+      editor.getWrapperElement().style.background = '';
+      editor.getWrapperElement().style.color = '';
+    }
+  });
+
+  document.getElementById('fileList').addEventListener('change', e => {
+    const key = e.target.value;
+    if (key) {
+      editor.setValue(localStorage.getItem(key) || '');
+    }
+  });
+
+  document.getElementById('fileSearch').addEventListener('input', e => {
+    const searchVal = e.target.value.toLowerCase();
+    const fileList = document.getElementById('fileList');
+    Array.from(fileList.options).forEach(option => {
+      if (option.value && !option.textContent.toLowerCase().includes(searchVal)) {
+        option.style.display = 'none';
+      } else {
+        option.style.display = '';
+      }
+    });
+  });
+
+  function updateTime() {
+    const now = new Date();
+    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const timeString = now.toLocaleTimeString();
+    const dayString = days[now.getDay()];
+    document.getElementById('timeDisplay').textContent = `${dayString}, ${timeString}`;
+  }
+  setInterval(updateTime, 1000);
+  updateTime();
+
+  loadFileList();
+</script>
+
+</body>
+</html>
